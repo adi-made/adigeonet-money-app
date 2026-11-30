@@ -221,9 +221,26 @@
   const KEY = 'expense-tracker-v1';
   const COLORS = ['#d4b483','#5ec48a','#6aa7ff','#ef5f5f','#c38bff','#e8b04a','#4fd1c5','#ff8fb1','#a3a3a3','#9ad16b'];
   const DEFAULT_CATS = [
-    ['Food & Drink','🍜'],['Groceries','🛒'],['Transport','🛵'],['Home & Rent','🏠'],['Bills','💡'],
-    ['Shopping','🛍️'],['Health','💊'],['Fun','🎬'],['Subscriptions','📱'],['Other','✨']
-  ];
+  ['Food & Drink','🍜'],
+  ['Groceries','🛒'],
+  ['Transport','🛵'],
+  ['Home & Rent','🏠'],
+  ['Bills','💡'],
+  ['Shopping','🛍️'],
+  ['Health','💊'],
+  ['Fun','🎬'],
+  ['Subscriptions','📱'],
+  ['PLN Electricity','⚡'],
+  ['Bank Savings','🏦'],
+  ['Charity','🤲'],
+  ['Water PDAM','💧'],
+  ['Internet','🌐'],
+  ['Petrol','⛽'],
+  ['Family Support','❤️'],
+  ['Investment','📈'],
+  ['Emergency Fund','🛡️'],
+  ['Other','✨']
+];
   const DEFAULT_ICATS = [['Salary','💼'],['Freelance','🎨'],['Bonus','🎁'],['Other income','💵']];
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
   const mkCats = (list, off=0) => list.map(([n,e],i)=>({id:uid()+'_'+(i+off), name:n, emoji:e, color:COLORS[(i+off)%COLORS.length]}));
