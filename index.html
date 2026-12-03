@@ -177,11 +177,11 @@
 
   <!-- STRUCTURAL MONTHLY PLAN -->
   <section id="monthly" hidden>
-    <h2>Structural monthly plan</h2>
+    <h2 id="mlTitle">Structural monthly plan</h2>
     <div class="card">
       <div class="ml-head"><span>Item</span><span>Price</span><span>Done</span></div>
       <div id="mlRows"></div>
-      <button class="btn ghost" id="mlAdd">+ Add item</button>
+      <div style="display:flex;gap:10px"><button class="btn ghost" id="mlAdd" style="flex:1;background:var(--card2)">+ Add item</button><button class="btn ghost" id="mlDup" style="flex:1;background:var(--card2)">⧉ Duplicate list</button></div>
       <div class="small" id="mlCount" style="text-align:center;margin-top:8px"></div>
     </div>
     <button class="btn ghost" id="mlCopy">Copy list from last month</button>
@@ -519,6 +519,8 @@
     const total = items.reduce((a,i)=>a+i.amount,0), done = items.filter(i=>i.done).reduce((a,i)=>a+i.amount,0);
     $('mlTotal').textContent = fmt(total); $('mlDone').textContent = fmt(done); $('mlLeft').textContent = fmt(total-done);
     $('mlCount').textContent = `${items.length} / ${ML_MAX} items`;
+    $('mlTitle').textContent = `${monthName(ym(viewY,viewM))} plan`;
+    $('mlDup').disabled = !items.length; $('mlDup').style.opacity = items.length ? 1 : .4;
     $('mlAdd').disabled = items.length >= ML_MAX; $('mlAdd').style.opacity = items.length >= ML_MAX ? .4 : 1;
     $('mlCopy').hidden = items.length > 0;
   }
@@ -526,6 +528,15 @@
     const k = ym(viewY,viewM); const list = S.lists[k] = S.lists[k] || [];
     if (list.length >= ML_MAX) return toast(`Max ${ML_MAX} items`);
     const it = {id:uid(), name:'', amount:0, done:false}; list.push(it); save(); renderMonthly(it.id);
+  };
+  $('mlDup').onclick = () => {
+    const items = mlList().filter(i=>i.name || i.amount);
+    if (!items.length) return toast('Nothing to duplicate yet');
+    let ny = viewY, nm = viewM + 1; if (nm > 11){ nm = 0; ny++; }
+    const nk = ym(ny,nm);
+    if ((S.lists[nk]||[]).length && !confirm(`${monthName(nk)} already has a list. Replace it?`)) return;
+    S.lists[nk] = items.map(i=>({id:uid(), name:i.name, amount:i.amount, done:false})); save();
+    viewY = ny; viewM = nm; render(); toast(`Copied to ${monthName(nk)}`);
   };
   $('mlCopy').onclick = () => {
     const [py,pm] = prevYM(viewY,viewM); const prev = S.lists[ym(py,pm)] || [];
