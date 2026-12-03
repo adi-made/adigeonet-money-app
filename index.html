@@ -18,6 +18,7 @@
     --text:#f4f4f5; --muted:#8a8a93; --accent:#d4b483; --good:#5ec48a; --warn:#e8b04a; --bad:#ef5f5f;
     --r:18px;
   }
+  [hidden]{display:none!important}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",Segoe UI,Roboto,sans-serif;}
   body{padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom));min-height:100vh}
@@ -79,7 +80,7 @@
   .setrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
   .setrow input{background:var(--card2);border:0;border-radius:10px;color:var(--text);font:inherit;padding:9px 10px;min-width:0;outline:none}
   .tabs{display:flex;background:var(--card);border-radius:14px;padding:4px;margin:6px 0 2px}
-  .tabs button{flex:1;padding:9px;border-radius:10px;font-size:14px;color:var(--muted)}
+  .tabs button{flex:1;padding:9px 4px;border-radius:10px;font-size:13px;color:var(--muted)}
   .tabs button.sel{background:var(--card2);color:var(--text)}
   .seg{display:flex;background:var(--card);border-radius:14px;padding:4px;margin:0 0 10px}
   .seg button{flex:1;padding:10px;border-radius:10px;font-size:15px;color:var(--muted);font-weight:600}
@@ -97,6 +98,16 @@
   .note{background:#1f1a12;color:var(--accent);border-radius:12px;padding:10px 12px;font-size:13px;margin:10px 0}
   .sumline{display:flex;justify-content:space-between;padding:7px 0;font-size:15px}
   .sumline.total{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;font-weight:700}
+  .ml-head,.ml-row{display:grid;grid-template-columns:1fr 128px 44px;gap:8px;align-items:center}
+  .ml-head{color:var(--muted);font-size:12px;letter-spacing:.4px;text-transform:uppercase;padding:0 0 8px;border-bottom:1px solid var(--line)}
+  .ml-head span:nth-child(2){text-align:right}.ml-head span:nth-child(3){text-align:center}
+  .ml-row{padding:7px 0;border-bottom:1px solid var(--line)}
+  .ml-row input{width:100%;background:var(--card2);border:0;border-radius:10px;color:var(--text);font:inherit;font-size:15px;padding:9px 10px;outline:none;min-width:0}
+  .ml-row input[data-f="amount"]{text-align:right}
+  .ml-row.done input{color:var(--muted);text-decoration:line-through}
+  .ml-chk{width:34px;height:34px;border-radius:10px;border:2px solid #3a3a40;margin:0 auto;display:grid;place-items:center;font-size:18px;color:#000}
+  .ml-row.done .ml-chk{background:var(--good);border-color:var(--good)}
+  .ml-total{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;z-index:3}
   .offline{display:none;text-align:center;font-size:12px;color:var(--warn);padding:4px}
   body.is-offline .offline{display:block}
 </style>
@@ -117,6 +128,7 @@
     <button data-v="overview" class="sel">Overview</button>
     <button data-v="list">Transactions</button>
     <button data-v="plan">Plan</button>
+    <button data-v="monthly">Monthly</button>
   </div>
 
   <!-- OVERVIEW -->
@@ -161,6 +173,22 @@
     <div class="card" id="planCats"></div>
     <div class="card" id="planSummary"></div>
     <button class="btn ghost" id="copyPrev">Copy plan from last month</button>
+  </section>
+
+  <!-- STRUCTURAL MONTHLY PLAN -->
+  <section id="monthly" hidden>
+    <h2>Structural monthly plan</h2>
+    <div class="card">
+      <div class="ml-head"><span>Item</span><span>Price</span><span>Done</span></div>
+      <div id="mlRows"></div>
+      <button class="btn ghost" id="mlAdd">+ Add item</button>
+      <div class="small" id="mlCount" style="text-align:center;margin-top:8px"></div>
+    </div>
+    <button class="btn ghost" id="mlCopy">Copy list from last month</button>
+    <div class="ml-total">
+      <div class="row" style="font-weight:700;font-size:17px"><span>Total</span><span id="mlTotal"></span></div>
+      <div class="row small" style="margin-top:6px"><span>Done <b id="mlDone" style="color:var(--good)"></b></span><span>Left <b id="mlLeft" style="color:var(--text)"></b></span></div>
+    </div>
   </section>
 </div>
 
@@ -250,7 +278,7 @@
   const curYM = ym(now.getFullYear(), now.getMonth());
 
   // All money stored as integer cents (x100) to avoid floating point errors.
-  function fresh(){ return { v:2, currency:'IDR', cats:mkCats(DEFAULT_CATS), icats:mkCats(DEFAULT_ICATS,3), tx:[], rec:[], recDone:{}, plans:{} }; }
+  function fresh(){ return { v:2, currency:'IDR', cats:mkCats(DEFAULT_CATS), icats:mkCats(DEFAULT_ICATS,3), tx:[], rec:[], recDone:{}, plans:{}, lists:{} }; }
   function migrate(s){
     if (!s || typeof s !== 'object') return fresh();
     if (s.v === 1){
@@ -265,7 +293,7 @@
       delete s.budget; s.v = 2;
     }
     if (s.v !== 2) return fresh();
-    s.icats = s.icats || mkCats(DEFAULT_ICATS,3); s.plans = s.plans || {}; s.rec = s.rec || []; s.recDone = s.recDone || {};
+    s.icats = s.icats || mkCats(DEFAULT_ICATS,3); s.plans = s.plans || {}; s.rec = s.rec || []; s.recDone = s.recDone || {}; s.lists = s.lists || {};
     return s;
   }
   function load(){
@@ -421,7 +449,8 @@
     $('list').innerHTML = html || '<div class="empty">No transactions this month.</div>';
 
     if (view==='plan') renderPlan();
-    ['overview','list','plan'].forEach(v=>$(v).hidden = view!==v);
+    if (view==='monthly') renderMonthly();
+    ['overview','list','plan','monthly'].forEach(v=>$(v).hidden = view!==v);
   }
 
   // ---- plan tab
@@ -471,6 +500,59 @@
     if (S.plans[ym(viewY,viewM)] && !confirm('Replace this month’s plan with last month’s?')) return;
     S.plans[ym(viewY,viewM)] = JSON.parse(JSON.stringify(plan)); save(); render(); toast('Plan copied');
   };
+
+  // ---- structural monthly plan: item | price | done, max 40 rows per month
+  const ML_MAX = 40;
+  const mlList = () => S.lists[ym(viewY,viewM)] || [];
+  function renderMonthly(focusId){
+    const items = mlList();
+    $('mlRows').innerHTML = items.length ? items.map(it=>`<div class="ml-row ${it.done?'done':''}" data-id="${it.id}">
+      <input data-f="name" value="${esc(it.name)}" placeholder="Item" maxlength="60">
+      <input data-f="amount" inputmode="decimal" value="${toInput(it.amount)}" placeholder="0">
+      <button class="ml-chk" data-chk="${it.id}" aria-label="Mark done">${it.done?'✓':''}</button></div>`).join('')
+      : '<div class="empty" style="padding:24px">No items yet. Tap “+ Add item”.</div>';
+    mlTotals();
+    if (focusId){ const el = document.querySelector(`.ml-row[data-id="${focusId}"] input[data-f="name"]`); if (el){ el.focus(); el.scrollIntoView({block:'center'}); } }
+  }
+  function mlTotals(){
+    const items = mlList();
+    const total = items.reduce((a,i)=>a+i.amount,0), done = items.filter(i=>i.done).reduce((a,i)=>a+i.amount,0);
+    $('mlTotal').textContent = fmt(total); $('mlDone').textContent = fmt(done); $('mlLeft').textContent = fmt(total-done);
+    $('mlCount').textContent = `${items.length} / ${ML_MAX} items`;
+    $('mlAdd').disabled = items.length >= ML_MAX; $('mlAdd').style.opacity = items.length >= ML_MAX ? .4 : 1;
+    $('mlCopy').hidden = items.length > 0;
+  }
+  $('mlAdd').onclick = () => {
+    const k = ym(viewY,viewM); const list = S.lists[k] = S.lists[k] || [];
+    if (list.length >= ML_MAX) return toast(`Max ${ML_MAX} items`);
+    const it = {id:uid(), name:'', amount:0, done:false}; list.push(it); save(); renderMonthly(it.id);
+  };
+  $('mlCopy').onclick = () => {
+    const [py,pm] = prevYM(viewY,viewM); const prev = S.lists[ym(py,pm)] || [];
+    if (!prev.length) return toast('Last month has no list to copy');
+    S.lists[ym(viewY,viewM)] = prev.map(i=>({id:uid(), name:i.name, amount:i.amount, done:false})); save(); renderMonthly(); toast('List copied');
+  };
+  $('monthly').addEventListener('change', e => {
+    const row = e.target.closest('.ml-row'); if (!row) return;
+    const list = mlList(); const it = list.find(i=>i.id===row.dataset.id); if (!it) return;
+    if (e.target.dataset.f==='name') it.name = e.target.value.trim();
+    else if (e.target.dataset.f==='amount') it.amount = parse(e.target.value);
+    else return;
+    save(); mlTotals();
+  });
+  // a row with no name and no price is removed once you leave it
+  $('monthly').addEventListener('focusout', e => {
+    const row = e.target.closest('.ml-row'); if (!row || row.contains(e.relatedTarget)) return;
+    const name = row.querySelector('[data-f="name"]').value.trim(), amt = parse(row.querySelector('[data-f="amount"]').value);
+    if (name || amt) return;
+    S.lists[ym(viewY,viewM)] = mlList().filter(i=>i.id!==row.dataset.id); save(); row.remove(); mlTotals();
+  });
+  $('monthly').addEventListener('input', e => { if (e.target.dataset.f==='amount' && decimals()===0){ const c = parse(e.target.value); e.target.value = c ? new Intl.NumberFormat('id-ID').format(c/100) : ''; } });
+  $('monthly').addEventListener('click', e => {
+    const b = e.target.closest('[data-chk]'); if (!b) return;
+    const it = mlList().find(i=>i.id===b.dataset.chk); if (!it) return;
+    it.done = !it.done; save(); b.closest('.ml-row').classList.toggle('done', it.done); b.textContent = it.done ? '✓' : ''; mlTotals();
+  });
 
   // ---- sheets
   let openSheetEl = null;
@@ -607,7 +689,7 @@
   $('prev').onclick = () => { viewM--; if(viewM<0){viewM=11;viewY--;} render(); };
   $('next').onclick = () => { viewM++; if(viewM>11){viewM=0;viewY++;} render(); };
   $('viewTabs').onclick = e => { const b = e.target.closest('[data-v]'); if(!b) return; view = b.dataset.v;
-    [...$('viewTabs').children].forEach(x=>x.classList.toggle('sel', x===b)); $('add').hidden = view==='plan'; render(); };
+    [...$('viewTabs').children].forEach(x=>x.classList.toggle('sel', x===b)); $('add').hidden = view==='plan' || view==='monthly'; render(); };
 
   let tt; function toast(msg){ const el=$('toast'); el.textContent=msg; el.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('on'),1800); }
 
